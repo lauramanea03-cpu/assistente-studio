@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Checklist, LOW_ENERGY, moveOfDay, useDay, type Go } from '../common'
 import { fromPage, useCurio } from '../lib/curio'
+import { eventsOn, fmtTime, useCalendar } from '../lib/calendar'
 import { db, useCol } from '../lib/db'
 import { nextItem } from '../lib/stats'
 import type { Day, Energy } from '../lib/types'
@@ -17,6 +18,7 @@ export default function Oggi({ go }: { go: Go }) {
   const days = useCol('days')
   const [nowStep, setNowStep] = useState('')
   const curio = useCurio()
+  const todayEv = eventsOn(useCalendar()?.events, today())
 
   // Ultimo primo passo scritto per oggi o prima
   const lastStep = useLiveQuery(async () => {
@@ -84,6 +86,18 @@ export default function Oggi({ go }: { go: Go }) {
           </>
         )}
       </div>
+
+      {todayEv.length > 0 && (
+        <div className="card">
+          <h3>Oggi in calendario</h3>
+          <ul className="log">
+            {todayEv.map((e, i) => {
+              const past = !e.allDay && e.end < Date.now()
+              return <li key={i} className={past ? 'mut' : ''}><span><b>{e.allDay ? 'tutto il giorno' : `${fmtTime(e.start)}–${fmtTime(e.end)}`}</b> · {e.title}{e.where ? <small>{e.where}</small> : null}</span></li>
+            })}
+          </ul>
+        </div>
+      )}
 
       {n && (
         <div className="card">

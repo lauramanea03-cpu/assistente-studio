@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_PROFILE, db, put, remove, useCol, useRec } from '../lib/db'
 import { supabase } from '../lib/supabase'
 import { syncNow, type SyncState } from '../lib/sync'
+import { feedUrl, fmtTime, refreshCalendar, useCalendar } from '../lib/calendar'
+import { copy } from '../lib/handoff'
 import type { Course, Exam, ExamKind, Profile, Weekday } from '../lib/types'
 import { fmtDate, today, uid, WEEKDAYS } from '../lib/util'
 
@@ -15,6 +17,7 @@ export default function Profilo({ sync }: { sync: SyncState }) {
       <Account sync={sync} />
       <Fixed p={p} save={save} />
       <ClaudeMode p={p} save={save} />
+      <Calendar p={p} save={save} />
       <Courses />
       <Commitments p={p} save={save} />
       <Dates title="Giorni con il tuo ragazzo" hint="Diventano giorni a studio ridotto: l'app non ci pianifica sopra." list={p.partnerDays} onChange={(partnerDays) => save({ partnerDays })} />
@@ -222,6 +225,66 @@ function Backup() {
         <label className="btn ghost" htmlFor="imp">Importa</label>
         <input id="imp" className="up" type="file" accept="application/json" onChange={(e) => importAll(e.target.files?.[0])} />
       </div>
+    </div>
+  )
+}
+
+function Calendar({ p, save }: { p: Profile; save: (x: Partial<Profile>) => Promise<void> | void }) {
+  const cal = useCalendar()
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const urls = p.calUrls ?? []
+  const refresh = async () => { setBusy(true); try { await refreshCalendar(true) } finally { setBusy(false) } }
+  const addUrl = async () => {
+    const u = url.trim(); if (!u || urls.includes(u)) return
+    await save({ calUrls: [...urls, u] }); setUrl(''); refresh()
+  }
+  const hide = (u: string) => u.replace(/(private-)[0-9a-f]+/i, '$1…').replace(/^https?:\/\//, '').slice(0, 60) + '…'
+  return (
+    <div className="card">
+      <h3>Calendario</h3>
+      {!supabase ? <p className="small mut" style={{ margin: '6px 0 0' }}>Serve la sincronizzazione (Supabase) per leggere il calendario.</p> : <>
+        <p className="small mut" style={{ margin: '4px 0 0' }}>L'app legge i tuoi impegni da Google Calendar e te li mostra in Oggi e Sera. Funziona uguale su iPhone e Android.</p>
+        <details className="edit">
+          <summary>Come trovo l'indirizzo di Google Calendar</summary>
+          <ol className="small" style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+            <li>Dal computer apri <b>calendar.google.com</b> (dal telefono questa opzione non c'è).</li>
+            <li>A sinistra, sul calendario: <b>⋮ → Impostazioni e condivisione</b>.</li>
+            <li>In fondo, <b>Integra calendario → Indirizzo segreto in formato iCal</b>: copialo e incollalo qui sotto.</li>
+          </ol>
+          <p className="small mut" style={{ margin: '6px 0 0' }}>È segreto: chi lo ha vede i tuoi impegni. Qui resta protetto dal tuo login. Se serve, Google ti fa reimpostarlo.</p>
+        </details>
+        <ul className="log">
+          {urls.map((u) => <li key={u}><span className="small" style={{ overflowWrap: 'anywhere' }}>{hide(u)}</span><button className="ib" aria-label="Togli calendario" onClick={async () => { await save({ calUrls: urls.filter((x) => x !== u) }); refreshCalendar(true) }}>×</button></li>)}
+        </ul>
+        <div className="add" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+          <input type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" aria-label="Indirizzo iCal" />
+          <button className="btn" onClick={addUrl}>+</button>
+        </div>
+        {urls.length > 0 && <>
+          <p className="small" style={{ margin: '8px 0 0' }}>
+            {busy ? 'Leggo il calendario…' : cal?.error ? `Problema: ${cal.error}` : cal ? `${cal.events.length} eventi nelle prossime 3 settimane · aggiornato alle ${fmtTime(cal.at)}.` : 'Non ancora letto.'}
+          </p>
+          <div className="row"><button className="btn ghost sm" disabled={busy} onClick={refresh}>Aggiorna ora</button></div>
+        </>}
+
+        <h3 style={{ marginTop: 18, fontSize: 17 }}>Esami nel tuo calendario</h3>
+        <p className="small mut" style={{ margin: '4px 0 0' }}>Un calendario «Primo passo · esami» da aggiungere a Google o all'iPhone: le date si aggiornano da sole quando le cambi qui.</p>
+        {!p.calToken ? (
+          <div className="row"><button className="btn ghost sm" onClick={() => save({ calToken: uid() + uid().slice(0, 8) })}>Crea il link</button></div>
+        ) : <>
+          <input type="text" readOnly value={feedUrl(p.calToken)} onFocus={(e) => e.target.select()} aria-label="Link del calendario esami" style={{ marginTop: 10, fontSize: 13 }} />
+          <div className="row">
+            <button className="btn ghost sm" onClick={async () => setCopied(await copy(feedUrl(p.calToken!)))}>{copied ? 'Copiato ✓' : 'Copia il link'}</button>
+            <button className="btn ghost sm" onClick={() => { if (confirm('Il link vecchio smetterà di funzionare. Continuo?')) { save({ calToken: uid() + uid().slice(0, 8) }); setCopied(false) } }}>Nuovo link</button>
+          </div>
+          <ul className="small" style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+            <li><b>Google</b> (dal computer): Altri calendari <b>+</b> → <b>Da URL</b> → incolla.</li>
+            <li><b>iPhone</b>: Impostazioni → Calendario → Account → Aggiungi account → Altro → <b>Aggiungi calendario sottoscritto</b> → incolla.</li>
+          </ul>
+        </>}
+      </>}
     </div>
   )
 }

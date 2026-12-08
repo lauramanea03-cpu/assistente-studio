@@ -3,6 +3,7 @@ import { addProof, Checklist, useDay } from '../common'
 import { remove, useCol } from '../lib/db'
 import { fmtDate, tomorrow } from '../lib/util'
 import { logSpark, useCurio } from '../lib/curio'
+import { evLabel, eventsOn, useCalendar } from '../lib/calendar'
 
 /** Lettura prima di dormire: su carta, poi si segna qui (anche il giorno dopo). */
 function BedRead() {
@@ -34,6 +35,7 @@ export default function Sera() {
   const [ok, setOk] = useState(false)
   const [proof, setProof] = useState('')
   const proofs = useCol('proofs').sort((a, b) => b.t - a.t)
+  const tmrEv = eventsOn(useCalendar()?.events, tomorrow())
 
   return (
     <section>
@@ -42,6 +44,7 @@ export default function Sera() {
       <div className="card">
         <h3>1 · Il primo passo di domani</h3>
         <p className="small mut" style={{ margin: '4px 0 8px' }}>Piccolissimo e concreto: «apri il PDF lezione 7, slide 3».</p>
+        {tmrEv.length > 0 && <p className="small" style={{ margin: '0 0 8px' }}><b>Domani:</b> {tmrEv.map(evLabel).join(' · ')}</p>}
         <input type="text" value={step} onChange={(e) => { setStep(e.target.value); setOk(false) }} aria-label="Primo passo di domani" />
         <div className="row"><button className="btn" onClick={() => { if (step.trim()) { saveTmr({ firstStep: step.trim() }); setOk(true) } }}>Salva per domani</button></div>
         {ok && <div className="saved">Salvato. Domattina lo trovi qui.</div>}

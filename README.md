@@ -49,6 +49,18 @@ npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 npx supabase functions deploy claude
 ```
 
+### 3b. Calendario (Google / iCloud)
+Serve la Edge Function `calendar` (gratis). Una volta sola:
+1. SQL Editor → esegui `supabase/migrations/0003_calendar.sql`.
+2. Dal PC:
+```bash
+npx supabase login
+npx supabase link --project-ref <id-progetto>
+npx supabase functions deploy calendar --no-verify-jwt
+```
+(`--no-verify-jwt` perché Google Calendar scarica il calendario esami senza login; la lettura dei tuoi calendari controlla comunque il login dentro la funzione.)
+3. Nell'app, Profilo → Calendario: incolla l'«indirizzo segreto in formato iCal» di Google Calendar; per vedere gli esami in Google/iPhone, «Crea il link» e aggiungilo come calendario sottoscritto.
+
 ### 4. Pubblicare e installare su iPhone/iPad
 **GitHub Pages** (già pronto in `.github/workflows/deploy.yml`):
 1. Repo su GitHub → *Settings → Pages → Source: GitHub Actions*.

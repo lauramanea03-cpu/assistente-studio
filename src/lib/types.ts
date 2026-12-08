@@ -18,7 +18,14 @@ export interface Profile {
   commute: string
   /** chat = tramite l'app Claude del tuo abbonamento (gratis) · api = Edge Function con chiave a consumo */
   claudeMode?: 'chat' | 'api'
+  /** Indirizzi iCal da leggere (es. l'indirizzo segreto di Google Calendar). */
+  calUrls?: string[]
+  /** Token del calendario «Primo passo» (esami) da sottoscrivere in Google/iPhone. */
+  calToken?: string
 }
+
+/** Un evento del calendario, già espanso (le ripetizioni sono eventi separati). */
+export interface CalEvent { title: string; start: number; end: number; allDay: boolean; where?: string }
 
 export type ExamKind = 'scritto' | 'orale' | 'progetto'
 export interface Exam { id: string; kind: ExamKind; date: string }
