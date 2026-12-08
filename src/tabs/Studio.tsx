@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addProof, type Go } from '../common'
 import { put, remove, useCol, useRec } from '../lib/db'
 import { deleteFile, getBlob, openFile, uploadFile } from '../lib/files'
 import { splitWithClaude } from '../lib/claude'
 import { pdfText } from '../lib/pdf'
+import { copy, openClaude, parseList, splitPrompt } from '../lib/handoff'
 import { actualByItem, firstExam, pace } from '../lib/stats'
 import { studyDays } from '../lib/capacity'
 import type { Confidence, FileRec, Item } from '../lib/types'
@@ -23,8 +24,10 @@ export default function Studio({ go }: { go: Go }) {
   const profile = useRec('profile', 'me')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState('')
-  const [proposal, setProposal] = useState<null | { file: FileRec; kind: Item['kind']; arr: { title: string; mins: number; on: boolean }[] }>(null)
+  const [proposal, setProposal] = useState<null | { file?: FileRec; kind: Item['kind']; arr: { title: string; mins: number; on: boolean }[] }>(null)
   const propRef = useRef<HTMLDivElement>(null)
+  const [handoff, setHandoff] = useState<null | { file?: FileRec; kind: Item['kind'] }>(null)
+  const apiMode = profile?.claudeMode === 'api'
 
   if (!cur) return <section><h2>Materiale</h2><p className="mut">Aggiungi un corso dal profilo.</p><button className="btn" onClick={() => go('profilo')}>Apri il profilo</button></section>
 
@@ -111,16 +114,20 @@ export default function Studio({ go }: { go: Go }) {
             <li key={f.id} className="fl">
               <div><button className="name" onClick={() => openFile(f)}>{f.name}</button><span className="tag">{f.kind}</span></div>
               <div className="ctl">
-                {/pdf/.test(f.mime) && <button className="btn ghost sm" disabled={!!busy} onClick={() => split(f)}>{busy === f.id ? '…' : 'Dividi con Claude'}</button>}
+                {(!apiMode || /pdf/.test(f.mime)) && <button className="btn ghost sm" disabled={!!busy} onClick={() => apiMode ? split(f) : (setProposal(null), setHandoff({ file: f, kind: f.kind === 'esercizi' ? 'esercizi' : 'teoria' }))}>{busy === f.id ? '…' : 'Dividi con Claude'}</button>}
                 <button className="ib" aria-label="Elimina file" onClick={() => { if (confirm('Eliminare ' + f.name + '?')) deleteFile(f) }}>×</button>
               </div>
             </li>
           )) : <li className="mut small">Nessun file per questo corso. Le slide in PDF si possono dividere in argomenti in automatico.</li>}
         </ul>
 
+        {!apiMode && !handoff && <div className="row"><button className="btn ghost sm" onClick={() => { setProposal(null); setHandoff({ kind: 'teoria' }) }}>Incolla una lista da Claude</button></div>}
+        {handoff && <ChatSplit course={cur.name} {...handoff} onCancel={() => setHandoff(null)}
+          onResult={(kind, arr) => { setProposal({ file: handoff.file, kind, arr: arr.map((x) => ({ ...x, on: true })) }); setHandoff(null); setTimeout(() => propRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} />}
+
         {proposal && (
           <div className="prop" ref={propRef}>
-            <h3>{proposal.kind === 'esercizi' ? 'Esercizi' : 'Argomenti'} da «{proposal.file.name}»</h3>
+            <h3>{proposal.kind === 'esercizi' ? 'Esercizi' : 'Argomenti'}{proposal.file ? ` da «${proposal.file.name}»` : ' da Claude'}</h3>
             <p className="small mut" style={{ margin: '4px 0 0' }}>Togli la spunta a quello che non serve e correggi i minuti.</p>
             <ul className="list">
               {proposal.arr.map((x, i) => (
@@ -132,7 +139,7 @@ export default function Studio({ go }: { go: Go }) {
               ))}
             </ul>
             <div className="row">
-              <button className="btn" onClick={async () => { for (const x of proposal.arr) if (x.on) await addItem(proposal.kind, x.title, x.mins, proposal.file.id); setProposal(null) }}>Aggiungi</button>
+              <button className="btn" onClick={async () => { for (const x of proposal.arr) if (x.on) await addItem(proposal.kind, x.title, x.mins, proposal.file?.id); setProposal(null) }}>Aggiungi</button>
               <button className="btn ghost" onClick={() => setProposal(null)}>Annulla</button>
             </div>
           </div>
@@ -186,6 +193,50 @@ function ItemList({ title, kind, items, actual, onAdd, placeholder, def }: {
         <input type="number" min={5} step={5} value={m} aria-label="Minuti" onChange={(e) => setM(+e.target.value)} />
         <button className="btn">+</button>
       </form>
+    </div>
+  )
+}
+
+/** Dividi con Claude tramite l'app Claude (abbonamento, nessun costo extra). */
+function ChatSplit({ course, file, kind: k0, onCancel, onResult }: {
+  course: string; file?: FileRec; kind: Item['kind']; onCancel: () => void
+  onResult: (k: Item['kind'], arr: { title: string; mins: number }[]) => void
+}) {
+  const [kind, setKind] = useState(k0)
+  const [copied, setCopied] = useState(false)
+  const [answer, setAnswer] = useState('')
+  const [err, setErr] = useState('')
+  const [shareFile, setShareFile] = useState<File | null>(null)
+  useEffect(() => {
+    if (!file) return
+    getBlob(file).then((b) => { if (b) setShareFile(new File([b], file.name, { type: file.mime || b.type })) })
+  }, [file])
+  const canShare = !!shareFile && !!navigator.canShare?.({ files: [shareFile] })
+  const send = () => {
+    // niente await prima di share(): Safari lo vuole subito dopo il tocco
+    if (canShare) navigator.share({ files: [shareFile!] }).catch(() => {})
+    else openClaude()
+  }
+  const read = () => {
+    const arr = parseList(answer)
+    if (!arr.length) { setErr('Non trovo voci: incolla l\'elenco che ti ha dato Claude.'); return }
+    onResult(kind, arr)
+  }
+  return (
+    <div className="prop">
+      <h3>Dividi con Claude{file ? ` «${file.name}»` : ''}</h3>
+      {!file && <div className="seg" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <button className="opt" aria-pressed={kind === 'teoria'} onClick={() => setKind('teoria')}>Teoria</button>
+        <button className="opt" aria-pressed={kind === 'esercizi'} onClick={() => setKind('esercizi')}>Esercizi</button>
+      </div>}
+      <p className="small" style={{ margin: '10px 0 0' }}><b>1.</b> Copia la richiesta.</p>
+      <div className="row" style={{ marginTop: 6 }}><button className="btn ghost" onClick={async () => setCopied(await copy(splitPrompt(course, kind, file?.name)))}>{copied ? 'Copiata ✓' : 'Copia la richiesta'}</button></div>
+      <p className="small" style={{ margin: '10px 0 0' }}><b>2.</b> {file ? (canShare ? 'Manda il file a Claude (scegli Claude dalla lista), poi incolla la richiesta e invia.' : 'Apri Claude, allega il file con la graffetta, incolla la richiesta e invia.') : 'Apri Claude, allega il materiale, incolla la richiesta e invia.'}</p>
+      <div className="row" style={{ marginTop: 6 }}><button className="btn ghost" onClick={send}>{canShare ? 'Manda il file a Claude' : 'Apri Claude'}</button></div>
+      <p className="small" style={{ margin: '10px 0 0' }}><b>3.</b> Copia la risposta di Claude e incollala qui.</p>
+      <textarea value={answer} onChange={(e) => { setAnswer(e.target.value); setErr('') }} placeholder="Filtri in frequenza (pag. 12-20) | 45" aria-label="Risposta di Claude" style={{ marginTop: 6 }} />
+      {err && <p className="msg">{err}</p>}
+      <div className="row"><button className="btn" onClick={read}>Leggi la lista</button><button className="btn ghost" onClick={onCancel}>Annulla</button></div>
     </div>
   )
 }

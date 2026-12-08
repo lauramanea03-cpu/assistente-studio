@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { LOW_ENERGY, type Go } from '../common'
-import { useCol } from '../lib/db'
+import { useCol, useRec } from '../lib/db'
 import { microStep } from '../lib/claude'
+import { copy, localMicroStep, microPrompt, openClaude } from '../lib/handoff'
 import { pick } from '../lib/util'
 import { useTimer } from '../timer'
 
-const FALL = ['Apri il PDF e leggi solo i titoli delle prime 5 slide.', 'Scrivi a mano, senza guardare, 3 parole che ricordi su questo argomento.', 'Prendi l\'esercizio più corto di un tema d\'esame e leggi solo il testo.', 'Apri gli appunti e sottolinea la prima formula che trovi.']
 
 export default function Sblocco({ go }: { go: Go }) {
   const { start } = useTimer()
@@ -13,6 +13,8 @@ export default function Sblocco({ go }: { go: Go }) {
   const proofs = useCol('proofs')
   const items = useCol('items').filter((i) => !i.done).sort((a, b) => a.order - b.order)
   const courses = useCol('courses')
+  const files = useCol('files')
+  const apiMode = useRec('profile', 'me')?.claudeMode === 'api'
   const [need, setNeed] = useState('')
   const [pickId, setPickId] = useState('')
   const [ai, setAi] = useState('')
@@ -24,11 +26,13 @@ export default function Sblocco({ go }: { go: Go }) {
     const it = items.find((i) => i.id === pickId)
     const what = it ? it.title : need.trim()
     if (!what) { setAi('Scrivi anche solo due parole, o scegli dalla lista.'); return }
+    const local = () => localMicroStep(need.trim(), it, it?.fileId ? files.find((f) => f.id === it.fileId) : undefined)
+    if (!apiMode) { setAi(local()); return }
     setLoading(true); setAi('Ci penso…')
     try {
       const c = it && courses.find((x) => x.id === it.courseId)
       setAi(await microStep(what, c ? `corso ${c.name}, ${it!.kind}` : undefined))
-    } catch { setAi(pick(FALL)) } finally { setLoading(false) }
+    } catch { setAi(local()) } finally { setLoading(false) }
   }
   const chosen = items.find((i) => i.id === pickId)
 
@@ -59,6 +63,10 @@ export default function Sblocco({ go }: { go: Go }) {
         <div className="row"><button className="btn" disabled={loading} onClick={ask}>Dammi il primo passo</button></div>
         {ai && <p className="ai">{ai}</p>}
         {ai && !loading && <div className="row"><button className="btn ghost" onClick={() => start({ mins: 5, label: ai, itemId: chosen?.id, courseId: chosen?.courseId })}>Lo faccio: 5 minuti</button></div>}
+        {ai && !loading && !apiMode && <div className="row">
+          <button className="btn ghost sm" onClick={ask}>Un altro</button>
+          <button className="btn ghost sm" onClick={async () => { const c = chosen && courses.find((x) => x.id === chosen.courseId); await copy(microPrompt(chosen?.title ?? need.trim(), c ? `corso ${c.name}` : undefined)); openClaude() }}>Chiedi a Claude (richiesta copiata)</button>
+        </div>}
       </div>}
 
       <button className="blk" aria-expanded={open === 3} onClick={() => toggle(3)}><b>Sono bloccata del tutto</b><span className="mut small">niente energia, niente testa</span></button>

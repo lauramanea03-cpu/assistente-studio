@@ -14,6 +14,7 @@ export default function Profilo({ sync }: { sync: SyncState }) {
       <p className="mut" style={{ margin: '6px 0 0' }}>Tutto quello che l'assistente deve sapere di te, così non devi rispiegarlo.</p>
       <Account sync={sync} />
       <Fixed p={p} save={save} />
+      <ClaudeMode p={p} save={save} />
       <Courses />
       <Commitments p={p} save={save} />
       <Dates title="Giorni con il tuo ragazzo" hint="Diventano giorni a studio ridotto: l'app non ci pianifica sopra." list={p.partnerDays} onChange={(partnerDays) => save({ partnerDays })} />
@@ -191,6 +192,17 @@ function Backup() {
         <label className="btn ghost" htmlFor="imp">Importa</label>
         <input id="imp" className="up" type="file" accept="application/json" onChange={(e) => importAll(e.target.files?.[0])} />
       </div>
+    </div>
+  )
+}
+
+function ClaudeMode({ p, save }: { p: Profile; save: (x: Partial<Profile>) => void }) {
+  const mode = p.claudeMode ?? 'chat'
+  return (
+    <div className="card">
+      <h3>Claude</h3>
+      <label className="chk"><input type="radio" name="cm" checked={mode === 'chat'} onChange={() => save({ claudeMode: 'chat' })} /><span><b>Tramite l'app Claude</b>: usa il tuo abbonamento, nessun costo extra. L'app prepara la richiesta, tu incolli la risposta.</span></label>
+      <label className="chk"><input type="radio" name="cm" checked={mode === 'api'} onChange={() => save({ claudeMode: 'api' })} /><span><b>Automatico (API)</b>: tutto dentro l'app, ma a consumo. Serve la chiave e la funzione Supabase (vedi README).</span></label>
     </div>
   )
 }

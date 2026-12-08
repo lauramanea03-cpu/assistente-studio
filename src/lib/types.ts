@@ -16,6 +16,8 @@ export interface Profile {
   holidays: string[]
   commitments: Commitment[]
   commute: string
+  /** chat = tramite l'app Claude del tuo abbonamento (gratis) · api = Edge Function con chiave a consumo */
+  claudeMode?: 'chat' | 'api'
 }
 
 export type ExamKind = 'scritto' | 'orale' | 'progetto'
