@@ -68,7 +68,11 @@ async function doSync() {
     }
     set({ status: 'idle', last: Date.now(), error: undefined })
   } catch (e) {
-    set({ status: 'error', error: e instanceof Error ? e.message : String(e) })
+    // Gli errori di Supabase sono oggetti semplici ({ message, code, hint }), non Error.
+    const o = e as { message?: string; code?: string; hint?: string }
+    const msg = e instanceof Error ? e.message : o?.message ? [o.message, o.code && `(${o.code})`, o.hint].filter(Boolean).join(' ') : JSON.stringify(e)
+    console.error('sync', e)
+    set({ status: 'error', error: msg })
   }
 }
 

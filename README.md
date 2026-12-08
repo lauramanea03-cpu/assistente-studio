@@ -35,7 +35,7 @@ Apri l'indirizzo mostrato (es. `http://localhost:5173`). Con `--host` lo vedi an
 
 ### 2. Supabase
 1. Crea un progetto gratuito su [supabase.com](https://supabase.com).
-2. **SQL Editor** → incolla ed esegui `supabase/migrations/0001_init.sql`.
+2. **SQL Editor** → incolla ed esegui `supabase/migrations/0001_init.sql`, poi `supabase/migrations/0002_grants.sql`.
 3. **Project Settings → API**: copia *Project URL* e *anon public key* in un file `.env.local` (vedi `.env.example`).
 4. **Authentication → Providers → Email**: lascia attivo. Dopo aver creato il tuo account dall'app (Profilo → «Crea account»), in **Authentication → Settings** disattiva *Allow new users to sign up*: così l'app è solo tua.
 
