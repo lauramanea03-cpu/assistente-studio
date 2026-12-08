@@ -1,6 +1,25 @@
 import { useEffect, useState } from 'react'
 import { addProof, Checklist, type Go } from '../common'
+import { patch, useRec } from '../lib/db'
 import { useTimer } from '../timer'
+
+/** Dopo un round su una curiosità: a che pagina sei arrivata? */
+function PageAt({ id }: { id: string }) {
+  const i = useRec('interests', id)
+  const [p, setP] = useState('')
+  const [ok, setOk] = useState(false)
+  if (!i || i.kind !== 'libro') return null
+  return (
+    <div className="card">
+      <h3>A che pagina sei arrivata?</h3>
+      <div className="add" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+        <input type="number" inputMode="numeric" min={1} value={p} placeholder={i.page ? `eri a pagina ${i.page}` : 'pagina'} aria-label="Pagina" onChange={(e) => { setP(e.target.value); setOk(false) }} />
+        <button className="btn" onClick={() => { if (+p > 0) { patch('interests', id, { page: +p }); setOk(true) } }}>Segna</button>
+      </div>
+      {ok && <div className="saved">Segnato. La prossima volta riparti da lì.</div>}
+    </div>
+  )
+}
 
 const PRE: [number, string][] = [[5, '5'], [25, '25'], [45, '45'], [0, 'Flusso']]
 const C = 553
@@ -24,7 +43,8 @@ export default function Focus({ go }: { go: Go }) {
 
   const go_ = () => {
     const label = task.trim() || 'studio'
-    start({ label, itemId: t.label === label ? t.itemId : undefined, courseId: t.label === label ? t.courseId : undefined, bodyDouble: bd ? { intent: label } : undefined })
+    const same = t.label === label
+    start({ label, itemId: same ? t.itemId : undefined, courseId: same ? t.courseId : undefined, interestId: same ? t.interestId : undefined, bodyDouble: bd ? { intent: label } : undefined })
   }
   const finishLog = () => {
     const txt = t.bodyDouble ? `Round: ${t.bodyDouble.intent}${how.trim() ? ' — ' + how.trim() : ''}` : 'Round completato: ' + t.label
@@ -52,6 +72,7 @@ export default function Focus({ go }: { go: Go }) {
       {t.running && t.bodyDouble && <p className="proof">Stai facendo: {t.bodyDouble.intent}</p>}
       <p className="mut small">«Flusso» non si ferma: suona ogni 50 minuti per il controllo. Se blocchi lo schermo il tempo continua, ma il suono arriva solo quando riapri l'app.</p>
 
+      {t.interestId && (t.finished || t.bell) && <PageAt id={t.interestId} />}
       {t.bell && !t.isBreak && (
         <div className="check">
           <h3>Campanella. Controllo veloce:</h3>
@@ -61,7 +82,7 @@ export default function Focus({ go }: { go: Go }) {
           <div className="row">
             <button className="btn" onClick={() => { start({ mins: 5, label: 'pausa', isBreak: true }) }}>Pausa 5 min</button>
             {t.mins === 0 && t.running ? <button className="btn ghost" onClick={dismissBell}>Continuo</button>
-              : <button className="btn ghost" onClick={() => start({ mins: 25, label: t.label, itemId: t.itemId, courseId: t.courseId })}>Altri 25</button>}
+              : <button className="btn ghost" onClick={() => start({ mins: t.interestId ? 10 : 25, label: t.label, itemId: t.itemId, courseId: t.courseId, interestId: t.interestId })}>{t.interestId ? 'Altri 10' : 'Altri 25'}</button>}
           </div>
           <div className="row" style={{ marginTop: 8 }}><button className="btn ghost" onClick={() => { if (t.running) stop(); finishLog() }}>Ho finito: mettilo nel registro</button></div>
         </div>

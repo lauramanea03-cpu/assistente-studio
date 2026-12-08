@@ -2,7 +2,7 @@
 // Ogni modifica è marcata "dirty" e poi sincronizzata con Supabase (vedi sync.ts).
 import Dexie, { type Table } from 'dexie'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { Col, Collections, Course, Profile } from './types'
+import type { Col, Collections, Course, Interest, Profile } from './types'
 
 export interface Rec { key: string; col: Col; id: string; data: unknown; updatedAt: number; deleted: 0 | 1; dirty: 0 | 1 }
 export interface Blob_ { id: string; blob: Blob }
@@ -81,4 +81,5 @@ export async function seed() {
   }
   await seedOne('profile', DEFAULT_PROFILE)
   for (const c of DEFAULT_COURSES) await seedOne('courses', c)
+  await seedOne('interests', { id: 'ml', title: 'Libro di machine learning', kind: 'libro', perWeek: 4, order: 0 } as Interest)
 }

@@ -45,8 +45,19 @@ export interface Day { id: string; firstStep?: string; energy?: Energy; checks?:
 
 export interface Wish { id: string; t: number; text: string }
 
+/** Curiosità personali (non per l'esame): un libro, un corso online, un argomento. */
+export interface Interest {
+  id: string; title: string; kind: 'libro' | 'altro'
+  page?: number; pages?: number // dove sei arrivata, pagine totali
+  perWeek: number // quante volte a settimana, come obiettivo morbido
+  order: number; archived?: boolean
+}
+/** Un momento dedicato a una curiosità (minutes > 0) o una cosa che ricordi (minutes = 0, note). */
+export interface Spark { id: string; interestId: string; t: number; minutes: number; page?: number; note?: string }
+
 export interface Collections {
   profile: Profile; courses: Course; files: FileRec; items: Item
   rounds: Round; proofs: Proof; days: Day; wishes: Wish
+  interests: Interest; sparks: Spark
 }
 export type Col = keyof Collections

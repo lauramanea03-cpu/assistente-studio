@@ -20,6 +20,7 @@ export default function Profilo({ sync }: { sync: SyncState }) {
       <Dates title="Giorni con il tuo ragazzo" hint="Diventano giorni a studio ridotto: l'app non ci pianifica sopra." list={p.partnerDays} onChange={(partnerDays) => save({ partnerDays })} />
       <Dates title="Feste e giorni liberi" hint="Giorni senza studio." list={p.holidays} onChange={(holidays) => save({ holidays })} />
       <Wishes />
+      <Archive />
       <Backup />
     </section>
   )
@@ -167,6 +168,35 @@ function Wishes() {
         <input type="text" value={t} onChange={(e) => setT(e.target.value)} placeholder="Un desiderio" />
         <button className="btn">+</button>
       </form>
+    </div>
+  )
+}
+
+/** Tutto ciò che è archiviato, con un tocco per rimetterlo dov'era (pagina, note e storico restano). */
+function Archive() {
+  const courses = useCol('courses').filter((c) => c.archived)
+  const interests = useCol('interests').filter((i) => i.archived)
+  const sparks = useCol('sparks')
+  return (
+    <div className="card">
+      <h3>Archivio</h3>
+      <p className="small mut" style={{ margin: '4px 0 0' }}>Archiviare non cancella niente: rimettendolo, torna com'era, con pagine, note e storico.</p>
+      <ul className="log">
+        {interests.map((i) => {
+          const n = sparks.filter((s) => s.interestId === i.id && s.minutes > 0).length
+          return <li key={i.id}>
+            <div><small>Curiosità{i.page ? ` · pagina ${i.page}` : ''}{n ? ` · ${n} momenti` : ''}</small><span>{i.title}</span></div>
+            <button className="btn ghost sm" onClick={() => put('interests', { ...i, archived: false })}>Rimetti</button>
+          </li>
+        })}
+        {courses.map((c) => (
+          <li key={c.id}>
+            <div><small>Corso</small><span>{c.name}</span></div>
+            <button className="btn ghost sm" onClick={() => put('courses', { ...c, archived: false })}>Rimetti</button>
+          </li>
+        ))}
+        {!interests.length && !courses.length && <li className="mut small">Niente in archivio.</li>}
+      </ul>
     </div>
   )
 }

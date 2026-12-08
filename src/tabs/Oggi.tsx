@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Checklist, LOW_ENERGY, useDay, type Go } from '../common'
+import { Checklist, LOW_ENERGY, moveOfDay, useDay, type Go } from '../common'
+import { fromPage, useCurio } from '../lib/curio'
 import { db, useCol } from '../lib/db'
 import { nextItem } from '../lib/stats'
 import type { Day, Energy } from '../lib/types'
@@ -15,6 +16,7 @@ export default function Oggi({ go }: { go: Go }) {
   const proofs = useCol('proofs').sort((a, b) => b.t - a.t)
   const days = useCol('days')
   const [nowStep, setNowStep] = useState('')
+  const curio = useCurio()
 
   // Ultimo primo passo scritto per oggi o prima
   const lastStep = useLiveQuery(async () => {
@@ -93,9 +95,20 @@ export default function Oggi({ go }: { go: Go }) {
         </div>
       )}
 
+      {h >= 12 && curio.next && (
+        <div className="card">
+          <h3>Al posto dello scroll</h3>
+          <p style={{ margin: '6px 0 0', overflowWrap: 'anywhere' }}>10 minuti di «{curio.next.title}»{fromPage(curio.next)}. Questa settimana: {curio.week(curio.next.id).length} di {curio.next.perWeek}.</p>
+          <div className="row">
+            <button className="btn ghost" onClick={() => start({ mins: 10, label: curio.next!.title, interestId: curio.next!.id })}>Leggo 10 minuti</button>
+            <button className="btn ghost" onClick={() => go('curiosita')}>Curiosità</button>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <h3>Prima del telefono</h3>
-        <Checklist k="morning" items={['Alzati dal letto prima di prendere il telefono', 'Acqua o caffè', 'Apri questa app, non i social', 'Fai il primo passo, anche solo 5 minuti']} />
+        <Checklist k="morning" items={[`Fuori dal letto e muoviti, prima del telefono: ${moveOfDay()}`, 'Acqua o caffè', 'Apri questa app, non i social', 'Fai il primo passo, anche solo 5 minuti']} />
       </div>
 
       <div className="card">

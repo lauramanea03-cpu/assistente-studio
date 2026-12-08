@@ -29,7 +29,7 @@ export function Checklist({ k, items }: { k: string; items: string[] }) {
   )
 }
 
-export type Tab = 'oggi' | 'studio' | 'focus' | 'sblocco' | 'sera' | 'profilo'
+export type Tab = 'oggi' | 'studio' | 'focus' | 'sblocco' | 'curiosita' | 'sera' | 'profilo'
 export type Go = (t: Tab) => void
 
 export const LOW_ENERGY: [string, number][] = [
@@ -40,4 +40,20 @@ export const LOW_ENERGY: [string, number][] = [
   ['Rileggere il registro delle prove', 3],
 ]
 
-export const addProof = (text: string) => put('proofs', { id: crypto.randomUUID(), t: Date.now(), text })
+/** Un minuto o due di movimento appena alzata: cambia ogni giorno (uguale su iPhone e iPad). */
+export const MOVES = [
+  '15 squat',
+  '10 affondi per gamba',
+  '10 piegamenti (vanno bene anche sulle ginocchia o al muro)',
+  '2 minuti di stretching: collo, spalle, schiena',
+  '30 secondi di jumping jack, poi 30 secondi di plank',
+  '1 minuto di corsa sul posto, poi 10 squat',
+  '3 saluti al sole, lenti',
+]
+export function moveOfDay(id = today()) {
+  const d = new Date(id + 'T12:00')
+  const n = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5)
+  return MOVES[n % MOVES.length]
+}
+
+export const addProof =(text: string) => put('proofs', { id: crypto.randomUUID(), t: Date.now(), text })

@@ -7,6 +7,7 @@ import Studio from './tabs/Studio'
 import Focus from './tabs/Focus'
 import Sblocco from './tabs/Sblocco'
 import Sera from './tabs/Sera'
+import Curiosita from './tabs/Curiosita'
 import Profilo from './tabs/Profilo'
 
 const NAV: { t: Tab; label: string; icon: ReactNode }[] = [
@@ -14,6 +15,7 @@ const NAV: { t: Tab; label: string; icon: ReactNode }[] = [
   { t: 'studio', label: 'Studio', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/></svg> },
   { t: 'focus', label: 'Round', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg> },
   { t: 'sblocco', label: 'Sblocco', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg> },
+  { t: 'curiosita', label: 'Curiosità', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4.9 1.1.9 1.8V16h5.2v-.3c0-.7.3-1.4.9-1.8A6 6 0 0 0 12 3z"/></svg> },
   { t: 'sera', label: 'Sera', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/></svg> },
 ]
 
@@ -42,7 +44,11 @@ export default function App() {
   useEffect(() => { if (t.running && t.startAt > Date.now() - 3000) { setTab('focus'); window.scrollTo(0, 0) } }, [t.startAt, t.running])
 
   const go = (x: Tab) => { setTab(x); window.scrollTo(0, 0) }
-  useEffect(() => { document.body.dataset.mood = tab === 'sera' || t.isBreak ? 'rest' : 'work' }, [tab, t.isBreak])
+  useEffect(() => { 
+    // Riposo (lilla) anche per le curiosità: tempo per te, non studio.
+    const rest = tab === 'sera' || tab === 'curiosita' || t.isBreak || (t.running && !!t.interestId)
+    document.body.dataset.mood = rest ? 'rest' : 'work'
+  }, [tab, t.isBreak, t.running, t.interestId])
 
   const syncLabel = { off: '', 'logged-out': 'solo su questo dispositivo', idle: '', syncing: 'sincronizzo…', error: 'sync non riuscita', offline: 'offline' }[sync.status]
 
@@ -62,6 +68,7 @@ export default function App() {
         {tab === 'studio' && <Studio go={go} />}
         {tab === 'focus' && <Focus go={go} />}
         {tab === 'sblocco' && <Sblocco go={go} />}
+        {tab === 'curiosita' && <Curiosita />}
         {tab === 'sera' && <Sera />}
         {tab === 'profilo' && <Profilo sync={sync} />}
       </div>

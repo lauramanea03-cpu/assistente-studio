@@ -2,6 +2,30 @@ import { useState } from 'react'
 import { addProof, Checklist, useDay } from '../common'
 import { remove, useCol } from '../lib/db'
 import { fmtDate, tomorrow } from '../lib/util'
+import { logSpark, useCurio } from '../lib/curio'
+
+/** Lettura prima di dormire: su carta, poi si segna qui (anche il giorno dopo). */
+function BedRead() {
+  const { interests, week } = useCurio()
+  const books = interests.filter((i) => i.kind === 'libro')
+  const [id, setId] = useState('')
+  const [p, setP] = useState('')
+  const [ok, setOk] = useState(false)
+  const b = books.find((x) => x.id === id) ?? books[0]
+  if (!b) return null
+  return (
+    <div className="card">
+      <h3>Prima di dormire, se ti va</h3>
+      <p className="small mut" style={{ margin: '4px 0 8px' }}>10 minuti di «{b.title}», su carta e con la luce bassa{b.page ? `, da pagina ${b.page}` : ''}. Conta come momento per te ({week(b.id).length} di {b.perWeek} questa settimana).</p>
+      {books.length > 1 && <select value={b.id} onChange={(e) => setId(e.target.value)} aria-label="Libro" style={{ marginBottom: 8 }}>{books.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select>}
+      <div className="add" style={{ gridTemplateColumns: 'minmax(0,1fr) auto', marginTop: 0 }}>
+        <input type="number" inputMode="numeric" min={1} value={p} onChange={(e) => { setP(e.target.value); setOk(false) }} placeholder="Arrivata a pagina… (facoltativo)" aria-label="Pagina" />
+        <button className="btn" onClick={() => { logSpark(b, 10, +p > 0 ? +p : undefined); setP(''); setOk(true) }}>Letto</button>
+      </div>
+      {ok && <div className="saved">Segnato. Buonanotte.</div>}
+    </div>
+  )
+}
 
 export default function Sera() {
   const [tmrDay, saveTmr] = useDay(tomorrow())
@@ -30,8 +54,9 @@ export default function Sera() {
       </div>
       <div className="card">
         <h3>3 · Spegni</h3>
-        <Checklist k="evening" items={['Telefono in carica fuori dalla camera (o almeno lontano dal letto)', 'Sveglia impostata', 'Borsa e chiavi pronte per domattina', 'Ultimi 20 minuti: niente schermi, solo cose lente']} />
+        <Checklist k="evening" items={['Telefono in carica fuori dalla camera (o almeno lontano dal letto)', 'Sveglia impostata', 'Vestiti, borsa e chiavi pronti per domattina', 'Ultimi 20 minuti: niente schermi, solo cose lente (il libro va benissimo)']} />
       </div>
+      <BedRead />
       <div className="card">
         <h3>Registro delle prove</h3>
         <p className="small mut" style={{ margin: '4px 0 0' }}>Quando la paura dice «non ce la fai», rileggi qui.</p>

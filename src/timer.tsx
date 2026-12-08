@@ -11,6 +11,7 @@ export interface TimerState {
   label: string
   itemId?: string
   courseId?: string
+  interestId?: string // round su una curiosità personale, non studio
   isBreak: boolean
   bell: boolean // campanella suonata: mostra il controllo iperfocus
   finished: boolean
@@ -23,7 +24,7 @@ const idle: TimerState = { running: false, mins: 25, startAt: 0, endAt: 0, label
 interface Ctx {
   t: TimerState
   now: number
-  start: (o: { mins?: number; label?: string; itemId?: string; courseId?: string; isBreak?: boolean; bodyDouble?: { intent: string } }) => void
+  start: (o: { mins?: number; label?: string; itemId?: string; courseId?: string; interestId?: string; isBreak?: boolean; bodyDouble?: { intent: string } }) => void
   stop: () => void
   setMins: (m: number) => void
   dismissBell: () => void
@@ -69,7 +70,8 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const logRound = useCallback(async (s: TimerState, minutes: number) => {
     if (s.isBreak || minutes < 3) return
     const id = uid()
-    await put('rounds', { id, startedAt: s.startAt, minutes: Math.round(minutes), label: s.label, itemId: s.itemId, courseId: s.courseId })
+    if (s.interestId) { await put('sparks', { id, interestId: s.interestId, t: s.startAt, minutes: Math.round(minutes) }); return }
+    await put('rounds',{ id, startedAt: s.startAt, minutes: Math.round(minutes), label: s.label, itemId: s.itemId, courseId: s.courseId })
     setLastRoundId(id)
   }, [])
 
@@ -102,14 +104,14 @@ export function TimerProvider({ children }: { children: ReactNode }) {
     setLastRoundId(null)
     save({
       running: true, mins, startAt: n, endAt: n + (mins || FLOW_CHECK) * 60000,
-      label: o.label ?? (ref.current.label || 'studio'), itemId: o.itemId, courseId: o.courseId,
+      label: o.label ?? (ref.current.label || 'studio'), itemId: o.itemId, courseId: o.courseId, interestId: o.interestId,
       isBreak: !!o.isBreak, bell: false, finished: false, bodyDouble: o.bodyDouble,
     })
   }
   const stop = () => {
     const s = ref.current
     if (s.running) logRound(s, (Date.now() - s.startAt) / 60000)
-    save({ ...idle, mins: s.mins || 25, label: s.label, itemId: s.itemId, courseId: s.courseId, finished: s.running && !s.isBreak, bodyDouble: s.bodyDouble })
+    save({ ...idle, mins: s.mins || 25, label: s.label, itemId: s.itemId, courseId: s.courseId, interestId: s.interestId, finished: s.running && !s.isBreak, bodyDouble: s.bodyDouble })
   }
   const setMins = (m: number) => { if (!ref.current.running) save({ ...ref.current, mins: m }) }
   const dismissBell = () => save({ ...ref.current, bell: false, finished: false, bodyDouble: undefined })
